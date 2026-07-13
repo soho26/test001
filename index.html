@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商業報價計算系統</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --error-color: #e74c3c;
+            --border-color: #dcdde1;
+            --bg-color: #f8f9fa;
+            --print-text: #000;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--primary-color);
+            margin: 0;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 40px;
+            border-radius: 4px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            position: relative;
+        }
+
+        /* 工具列 - 僅在螢幕顯示 */
+        .toolbar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 15px;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 32px;
+            color: var(--primary-color);
+        }
+
+        .date-info {
+            text-align: right;
+            font-size: 14px;
+            color: #666;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            padding: 12px;
+            border-bottom: 2px solid var(--primary-color);
+            text-align: left;
+            font-weight: bold;
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* 輸入框樣式 */
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 3px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--accent-color); }
+        input.invalid { border-color: var(--error-color); background-color: #fffafa; }
+
+        .col-subtotal { text-align: right; font-weight: 600; width: 120px; }
+        .col-action { width: 50px; text-align: center; }
+        .col-qty { width: 100px; }
+        .col-price { width: 150px; }
+
+        /* 按鈕樣式 */
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-add { background: var(--accent-color); color: #fff; margin-bottom: 20px; }
+        .btn-print { background: var(--primary-color); color: #fff; }
+        .btn-delete { color: var(--error-color); background: none; font-size: 20px; }
+        .btn:hover { opacity: 0.8; }
+
+        .config-panel {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            background: #fdfdfd;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            margin-top: 20px;
+        }
+
+        .input-group { display: flex; flex-direction: column; gap: 5px; }
+        .input-group label { font-size: 13px; font-weight: bold; color: #555; }
+
+        .summary-wrapper {
+            margin-top: 30px;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .summary-box {
+            width: 300px;
+            border-top: 1px solid #eee;
+        }
+
+        .summary-line {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            font-size: 15px;
+        }
+
+        .summary-line.grand-total {
+            border-top: 2px solid var(--primary-color);
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-top: 5px;
+        }
+
+        .hidden { display: none; }
+
+        /* 列印格式優化 */
+        @media print {
+            body { background: #fff; padding: 0; }
+            .container { box-shadow: none; width: 100%; max-width: none; padding: 0; }
+            .toolbar, .btn-add, .col-action, .btn-delete { display: none !important; }
+            
+            input {
+                border: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+                color: var(--print-text) !important;
+                appearance: none;
+                -moz-appearance: textfield;
+            }
+
+            select {
+                border: none !important;
+                appearance: none;
+                background: transparent !important;
+            }
+
+            .config-panel {
+                border: none;
+                padding: 10px 0;
+            }
+
+            th { background-color: #eee !important; -webkit-print-color-adjust: exact; }
+            
+            .summary-line.grand-total {
+                background-color: #f8f9fa !important;
+                -webkit-print-color-adjust: exact;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="toolbar">
+        <button class="btn btn-print" onclick="window.print()">匯出 PDF / 列印報價單</button>
+    </div>
+
+    <div class="header">
+        <h1>報價單 (Quotation)</h1>
+        <div class="date-info">
+            <div id="printDate"></div>
+            <div>編號：QT- <span id="qtNumber"></span></div>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>品項描述</th>
+                <th class="col-qty">數量</th>
+                <th class="col-price">單價 (TWD)</th>
+                <th class="col-subtotal">小計</th>
+                <th class="col-action"></th>
+            </tr>
+        </thead>
+        <tbody id="itemBody">
+            <!-- 預設列 -->
+            <tr>
+                <td><input type="text" placeholder="輸入產品或服務名稱" class="item-name"></td>
+                <td><input type="number" value="1" class="item-qty" oninput="calculate()"></td>
+                <td><input type="number" value="0" class="item-price" oninput="calculate()"></td>
+                <td class="col-subtotal">0</td>
+                <td class="col-action"><button class="btn-delete" onclick="removeRow(this)">×</button></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <button class="btn btn-add" onclick="addRow()">+ 新增品項</button>
+
+    <div class="config-panel">
+        <div class="input-group">
+            <label>稅率類型</label>
+            <select id="taxType" onchange="handleTaxChange()">
+                <option value="0">免稅 (0%)</option>
+                <option value="0.05">營業稅 (5%)</option>
+                <option value="0.1">稅金 (10%)</option>
+                <option value="custom">自訂稅率</option>
+            </select>
+        </div>
+        <div class="input-group hidden" id="customTaxWrap">
+            <label>自訂稅率 (%)</label>
+            <input type="number" id="customTaxRate" value="0" oninput="calculate()">
+        </div>
+        <div class="input-group">
+            <label>折扣率 (%)</label>
+            <input type="number" id="discountRate" value="0" placeholder="0" oninput="calculate()">
+        </div>
+    </div>
+
+    <div class="summary-wrapper">
+        <div class="summary-box">
+            <div class="summary-line">
+                <span>合計小計 (Subtotal)</span>
+                <span id="resSubtotal">0</span>
+            </div>
+            <div class="summary-line">
+                <span>折扣 (Discount)</span>
+                <span id="resDiscount">0</span>
+            </div>
+            <div class="summary-line">
+                <span>稅額 (Tax)</span>
+                <span id="resTax">0</span>
+            </div>
+            <div class="summary-line grand-total">
+                <span>總計 (Grand Total)</span>
+                <span id="resTotal">0</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 設定初始資訊
+    function init() {
+        const now = new Date();
+        document.getElementById('printDate').innerText = '日期：' + now.toLocaleDateString('zh-TW', {
+            year: 'numeric', month: '2-digit', day: '2-digit'
+        });
+        document.getElementById('qtNumber').innerText = now.getTime().toString().slice(-8);
+        calculate();
+    }
+
+    function addRow() {
+        const tbody = document.getElementById('itemBody');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><input type="text" placeholder="輸入產品或服務名稱" class="item-name"></td>
+            <td><input type="number" value="1" class="item-qty" oninput="calculate()"></td>
+            <td><input type="number" value="0" class="item-price" oninput="calculate()"></td>
+            <td class="col-subtotal">0</td>
+            <td class="col-action"><button class="btn-delete" onclick="removeRow(this)">×</button></td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    function removeRow(btn) {
+        const rows = document.querySelectorAll('#itemBody tr');
+        if (rows.length > 1) {
+            btn.closest('tr').remove();
+            calculate();
+        }
+    }
+
+    function handleTaxChange() {
+        const taxType = document.getElementById('taxType').value;
+        const customWrap = document.getElementById('customTaxWrap');
+        if (taxType === 'custom') {
+            customWrap.classList.remove('hidden');
+        } else {
+            customWrap.classList.add('hidden');
+        }
+        calculate();
+    }
+
+    function formatCurrency(num) {
+        return new Intl.NumberFormat('zh-TW', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0
+        }).format(num);
+    }
+
+    function calculate() {
+        let totalSub = 0;
+        const rows = document.querySelectorAll('#itemBody tr');
+
+        rows.forEach(row => {
+            const qtyInput = row.querySelector('.item-qty');
+            const priceInput = row.querySelector('.item-price');
+            const subDisplay = row.querySelector('.col-subtotal');
+
+            const qty = parseFloat(qtyInput.value) || 0;
+            const price = parseFloat(priceInput.value) || 0;
+
+            // 防呆
+            if (qty < 0) qtyInput.classList.add('invalid'); else qtyInput.classList.remove('invalid');
+            if (price < 0) priceInput.classList.add('invalid'); else priceInput.classList.remove('invalid');
+
+            const sub = qty * price;
+            totalSub += sub;
+            subDisplay.innerText = formatCurrency(sub);
+        });
+
+        // 折扣
+        const discountRate = parseFloat(document.getElementById('discountRate').value) || 0;
+        const discountAmt = totalSub * (discountRate / 100);
+        const afterDiscount = totalSub - discountAmt;
+
+        // 稅金
+        const taxSelect = document.getElementById('taxType').value;
+        let taxRate = 0;
+        if (taxSelect === 'custom') {
+            taxRate = (parseFloat(document.getElementById('customTaxRate').value) || 0) / 100;
+        } else {
+            taxRate = parseFloat(taxSelect);
+        }
+        const taxAmt = afterDiscount * taxRate;
+
+        // 總額
+        const finalTotal = afterDiscount + taxAmt;
+
+        // 顯示結果
+        document.getElementById('resSubtotal').innerText = formatCurrency(totalSub);
+        document.getElementById('resDiscount').innerText = "-" + formatCurrency(discountAmt);
+        document.getElementById('resTax').innerText = formatCurrency(taxAmt);
+        document.getElementById('resTotal').innerText = "TWD " + formatCurrency(finalTotal);
+    }
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
